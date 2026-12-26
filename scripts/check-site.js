@@ -28,9 +28,9 @@ async page => {
 
   for (const width of [320, 390, 768, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto(origin + '/', { waitUntil: 'networkidle' })
-    await page.evaluate(() => document.fonts.ready)
+    await page.goto(origin + '/')
     await page.locator('.home-scenery[data-scene="ready"]').waitFor()
+    await page.evaluate(() => document.fonts.ready)
     if (!await page.locator('.home-heading h1').isVisible()) failures.push(`Identity missing: ${width}px`)
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) failures.push(`Overflow: ${width}px`)
     if (await page.locator('.home-socials a:visible').count() !== 3) failures.push(`Social controls missing: ${width}px`)
@@ -78,24 +78,28 @@ async page => {
   }
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(origin + '/', { waitUntil: 'networkidle' })
+  await page.goto(origin + '/')
   await page.locator('.home-scenery[data-scene="ready"]').waitFor()
+  await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(250)
   const staticDraws = await page.evaluate(() => window.__sceneDraws)
   await page.waitForTimeout(200)
   if (await page.evaluate(() => window.__sceneDraws) !== staticDraws) failures.push('Reduced-motion scene redraws while idle')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.waitForTimeout(250)
-  if (await page.evaluate(() => window.__sceneDraws) <= staticDraws) failures.push('Pixel scene did not animate when motion is enabled')
+  await page.waitForFunction(before => window.__sceneDraws > before, staticDraws, { timeout: 2000 })
+    .catch(error => {
+      if (error.name !== 'TimeoutError') throw error
+      failures.push('Pixel scene did not animate when motion is enabled')
+    })
 
   for (const path of ['/missing-route']) {
-    const response = await page.goto(origin + path, { waitUntil: 'networkidle' })
+    const response = await page.goto(origin + path)
     await page.getByText('Page not found', { exact: true }).waitFor()
     if (await page.locator('.vp-doc').count()) failures.push(`Unexpected doc page rendered: ${path}`)
     if (response && response.status() !== 404 && !await page.locator('.NotFound').count()) failures.push(`Missing route did not 404: ${path}`)
   }
 
-  await page.goto(origin + '/', { waitUntil: 'networkidle' })
+  await page.goto(origin + '/')
   await page.locator('.home-scenery[data-scene="ready"]').waitFor()
   // Exercise the client-side route teardown rather than a full page reload.
   await page.evaluate(() => {
@@ -124,7 +128,7 @@ async page => {
       return String(type) === '2d' ? null : getContext.call(this, type, ...args)
     }
   })
-  await fallbackPage.goto(origin + '/', { waitUntil: 'networkidle' })
+  await fallbackPage.goto(origin + '/')
   await fallbackPage.locator('.home-scenery[data-scene="fallback"]').waitFor()
   if (!await fallbackPage.locator('.home-heading h1').isVisible() || !await fallbackPage.locator('.appearance .VPSwitchAppearance').isVisible()) failures.push('Canvas fallback hides homepage controls')
   await fallbackPage.close()
