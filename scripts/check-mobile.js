@@ -20,7 +20,7 @@ async page => {
     }
   })
   try {
-    await mobile.goto(origin + '/', { waitUntil: 'networkidle' })
+    await mobile.goto(origin + '/')
     await mobile.locator('.home-scenery[data-scene="ready"]').waitFor()
     await mobile.evaluate(() => document.fonts.ready)
     await mobile.waitForTimeout(500)
